@@ -439,14 +439,13 @@ private:
 
     m_RH_radius = param<int>("RH_radius").default_val(2);
 
-    const int nVRR_base_ns = 60;
-    m_timing_vals("nVRR") = JEDEC_rounding_DDR5(nVRR_base_ns * m_RH_radius * 2, tCK_ps);
+    m_timing_vals("nVRR") = (280000 + tCK_ps - 1) / tCK_ps;
 
     if (density_id >= 0) {
       m_timing_vals("nRFC1")  = JEDEC_rounding_DDR5(tRFC_TABLE[0][density_id], tCK_ps);
       m_timing_vals("nRFC2")  = JEDEC_rounding_DDR5(tRFC_TABLE[1][density_id], tCK_ps);
       m_timing_vals("nRFCsb") = JEDEC_rounding_DDR5(tRFCsb_TABLE[0][density_id], tCK_ps);
-      m_timing_vals("nREFI")  = JEDEC_rounding_DDR5(tREFI_BASE, tCK_ps);
+      m_timing_vals("nREFI")  = tREFI_BASE * 1000 / tCK_ps;
     }
 
     m_BRC = param_group("RFM").param<int>("BRC").default_val(2);
@@ -558,7 +557,7 @@ private:
       {.level="rank", .preceding={"RFMsb"}, .following={"PREA","REFab","RFMab","DRFMab","REFsb","RFMsb"}, .latency=V("nRFMsb")},
       {.level="rank", .preceding={"DRFMsb"}, .following={"PREA","REFab","RFMab","DRFMab"}, .latency=V("nDRFMsb")},
 
-      {.level="rank", .preceding={"VRR"}, .following={"PREA"}, .latency=V("nVRR")},
+      {.level="rank", .preceding={"PRE","PREsb"}, .following={"VRR"}, .latency=V("nRP")},
       {.level="rank", .preceding={"VRR"}, .following={"REFab","RFMab","DRFMab"}, .latency=V("nVRR")},
 
       // BankGroup: CAS <-> CAS
@@ -571,7 +570,7 @@ private:
       {.level="bank", .preceding={"ACT"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRC")},
       {.level="bank", .preceding={"ACT"}, .following={"RD","RDA","WR","WRA"}, .latency=V("nRCD")},
       {.level="bank", .preceding={"ACT"}, .following={"PRE","PREsb"}, .latency=V("nRAS")},
-      {.level="bank", .preceding={"PRE","PREsb"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRP")},
+      {.level="bank", .preceding={"PRE","PREsb"}, .following={"ACT","REFsb","RFMsb","DRFMsb"}, .latency=V("nRP")},
       {.level="bank", .preceding={"RD"}, .following={"PRE","PREsb"}, .latency=V("nRTP")},
       {.level="bank", .preceding={"WR"}, .following={"PRE","PREsb"}, .latency=V("nCWL")+V("nBL")+V("nWR")},
       {.level="bank", .preceding={"RDA"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRTP")+V("nRP")},
