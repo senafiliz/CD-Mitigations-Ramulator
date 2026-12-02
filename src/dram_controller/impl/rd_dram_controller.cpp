@@ -599,7 +599,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
         }
 
         void serve_completed_reads(){
-            if(!pending.empty() && pending[0].depart <= m_clk){
+            while(!pending.empty() && pending[0].depart <= m_clk){
                 auto& req = pending[0];
                 size_t lat = req.depart - req.arrive;
 
