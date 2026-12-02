@@ -512,6 +512,20 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
             return false;
         }
 
+        bool reserved_by_priority(const Request& req) {
+            for (const auto& p : m_priority_buffer) {
+                bool match = true;
+                for (int i = 0; i <= m_bank_addr_idx; i++) {
+                    if (p.addr_vec[i] != req.addr_vec[i] && p.addr_vec[i] != -1 && req.addr_vec[i] != -1) {
+                        match = false;
+                        break;
+                    }
+                }
+                if (match) return true;
+            }
+            return false;
+        }
+
         bool schedule_request(ReqBuffer::iterator& req_it, ReqBuffer*& req_buffer) {
             bool request_found = false;
 
@@ -519,7 +533,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                 return !m_prac || m_clk + m_prac->min_cycles_with_preall(req) < m_prac->next_recovery_cycle();
             };
             auto rw_ok = [&](const Request& req) {
-                return !active_buffer_conflict(req) && fits(req);
+                return !reserved_by_priority(req) && !active_buffer_conflict(req) && fits(req);
             };
 
             // 1. Active buffer (highest priority — already-opened rows in progress)
@@ -552,9 +566,6 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                     req_it->command = m_dram->get_preq_command(req_it->final_command, req_it->addr_vec);
                     request_found = fits(*req_it) && m_dram->check_ready(req_it->command, req_it->addr_vec)
                                     && !active_buffer_conflict(*req_it);
-                    if (!request_found && m_priority_buffer.size() != 0) {
-                        return false;
-                    }
                 }
 
                 // 4. Read / write buffer (normal traffic)
