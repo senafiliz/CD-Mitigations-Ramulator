@@ -526,7 +526,7 @@ class DDR5RVRR : public IDRAM, public Implementation {
 
       m_timing_vals("nRFM1")  = m_timing_vals("nRFC1");
       m_timing_vals("nRFM2")  = m_timing_vals("nRFC2");
-      m_timing_vals("nRFMsb") = m_timing_vals("nRFCsb") * m_RH_radius;
+      m_timing_vals("nRFMsb") = m_timing_vals("nRFCsb");
 
       const int nVRR_base_ns = 70;   // Taken from DDR5 DRFM
       m_timing_vals("nVRR") = JEDEC_rounding_DDR5(nVRR_base_ns * m_RH_radius * 2, tCK_ps);

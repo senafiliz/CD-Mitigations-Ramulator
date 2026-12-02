@@ -452,7 +452,7 @@ private:
     m_BRC = param_group("RFM").param<int>("BRC").default_val(2);
     m_timing_vals("nRFM1")   = m_timing_vals("nRFC1");
     m_timing_vals("nRFM2")   = m_timing_vals("nRFC2");
-    m_timing_vals("nRFMsb")  = m_timing_vals("nRFCsb") * m_RH_radius;
+    m_timing_vals("nRFMsb")  = m_timing_vals("nRFCsb");
 
     constexpr int tRRFsb_TABLE[2][3] = {{ 70, 70, 70 }, { 60, 60, 60 }};
     if (density_id >= 0) {

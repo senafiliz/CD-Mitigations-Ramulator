@@ -471,7 +471,7 @@ class DDR5 : public IDRAM, public Implementation {
 
       m_timing_vals("nRFM1")  = m_timing_vals("nRFC1");
       m_timing_vals("nRFM2")  = m_timing_vals("nRFC2");
-      m_timing_vals("nRFMsb") = m_timing_vals("nRFCsb") * m_RH_radius;
+      m_timing_vals("nRFMsb") = m_timing_vals("nRFCsb");
 
       // tRRF table (unit is nanosecond!)
       constexpr int tRRFsb_TABLE[2][3] = {
