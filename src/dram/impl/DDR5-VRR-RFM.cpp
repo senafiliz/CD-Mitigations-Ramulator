@@ -538,7 +538,7 @@ private:
       {.level="rank", .preceding={"WR"}, .following={"PREA"}, .latency=V("nCWL")+V("nBL")+V("nWR")},
       // RAS <-> RAS
       {.level="rank", .preceding={"ACT"}, .following={"ACT"}, .latency=V("nRRDS")},
-      {.level="rank", .preceding={"ACT"}, .following={"ACT"}, .latency=V("nFAW"), .window=4},
+      {.level="rank", .preceding={"ACT","REFsb","RFMsb"}, .following={"ACT","REFsb","RFMsb"}, .latency=V("nFAW"), .window=4, .history_group=0},
       {.level="rank", .preceding={"ACT"}, .following={"PREA"}, .latency=V("nRAS")},
       {.level="rank", .preceding={"PREA"}, .following={"ACT","VRR"}, .latency=V("nRP")},
       // RAS <-> REF
