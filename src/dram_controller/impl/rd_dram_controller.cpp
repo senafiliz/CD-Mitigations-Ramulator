@@ -494,10 +494,10 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
 
         // A closing command (PRE/PREsb) conflicts if any open row in the active buffer
         // shares the same bank — we must defer it so we don't close a row in use.
-        bool active_buffer_conflict(ReqBuffer::iterator req_it) {
-            if (!m_dram->m_command_meta(req_it->command).is_closing)
+        bool active_buffer_conflict(const Request& req) {
+            if (!m_dram->m_command_meta(req.command).is_closing)
                 return false;
-            auto& rowgroup = req_it->addr_vec;
+            auto& rowgroup = req.addr_vec;
             for (auto it = m_active_buffer.begin(); it != m_active_buffer.end(); ++it) {
                 bool match = true;
                 for (int i = 0; i <= m_bank_addr_idx; i++) {
@@ -515,12 +515,17 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
         bool schedule_request(ReqBuffer::iterator& req_it, ReqBuffer*& req_buffer) {
             bool request_found = false;
 
+            auto fits = [&](const Request& req) {
+                return !m_prac || m_clk + m_prac->min_cycles_with_preall(req) < m_prac->next_recovery_cycle();
+            };
+            auto rw_ok = [&](const Request& req) {
+                return !active_buffer_conflict(req) && fits(req);
+            };
+
             // 1. Active buffer (highest priority — already-opened rows in progress)
-            req_it = m_scheduler->get_best_request(m_active_buffer);
+            req_it = m_scheduler->get_best_request(m_active_buffer, fits);
             if (req_it != m_active_buffer.end()) {
-                bool fits = !m_prac
-                    || m_clk + m_prac->min_cycles_with_preall(req_it) < m_prac->next_recovery_cycle();
-                if (fits && m_dram->check_ready(req_it->command, req_it->addr_vec)) {
+                if (m_dram->check_ready(req_it->command, req_it->addr_vec)) {
                     req_buffer    = &m_active_buffer;
                     request_found = true;
                 }
@@ -535,7 +540,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                     bool is_rfm     = req_it->command == m_dram->m_commands("RFMab");
                     bool is_pre_rec = m_prac && m_prac->get_state() == IPRAC::ABOState::PRE_RECOVERY;
                     bool is_ready   = m_dram->check_ready(req_it->command, req_it->addr_vec);
-                    request_found   = (!is_rfm || !is_pre_rec) && is_ready;
+                    request_found   = (!is_rfm || !is_pre_rec) && is_ready && !active_buffer_conflict(*req_it);
                     if (!request_found && m_prac_buffer.size() != 0)
                         return false;   // PRAC waiting → block everything else this cycle
                 }
@@ -545,9 +550,8 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                     req_buffer = &m_priority_buffer;
                     req_it     = m_priority_buffer.begin();
                     req_it->command = m_dram->get_preq_command(req_it->final_command, req_it->addr_vec);
-                    bool fits = !m_prac
-                        || m_clk + m_prac->min_cycles_with_preall(req_it) < m_prac->next_recovery_cycle();
-                    request_found = fits && m_dram->check_ready(req_it->command, req_it->addr_vec);
+                    request_found = fits(*req_it) && m_dram->check_ready(req_it->command, req_it->addr_vec)
+                                    && !active_buffer_conflict(*req_it);
                     if (!request_found && m_priority_buffer.size() != 0) {
                         return false;
                     }
@@ -557,21 +561,14 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                 if (!request_found) {
                     set_write_mode();
                     auto& buf = m_is_write_mode ? m_write_buffer : m_read_buffer;
-                    req_it = m_scheduler->get_best_request(buf);
+                    req_it = m_scheduler->get_best_request(buf, rw_ok);
                     if (req_it != buf.end()) {
-                        bool fits = !m_prac
-                            || m_clk + m_prac->min_cycles_with_preall(req_it) < m_prac->next_recovery_cycle();
-                        if (fits && m_dram->check_ready(req_it->command, req_it->addr_vec)) {
+                        if (m_dram->check_ready(req_it->command, req_it->addr_vec)) {
                             req_buffer    = &buf;
                             request_found = true;
                         }
                     }
                 }
-            }
-
-            // Defer a closing command that would close a row still open in the active buffer
-            if (request_found && active_buffer_conflict(req_it)) {
-                request_found = false;
             }
 
             // Per-core + aggregate row hit/miss/conflict tracking (skip active buffer; counted on first issue)

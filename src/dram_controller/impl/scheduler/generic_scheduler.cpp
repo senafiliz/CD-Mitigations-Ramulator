@@ -39,6 +39,10 @@ class FRFCFS : public IScheduler, public Implementation {
     }
 
     ReqBuffer::iterator get_best_request(ReqBuffer& buffer) override {
+      return get_best_request(buffer, nullptr);
+    }
+
+    ReqBuffer::iterator get_best_request(ReqBuffer& buffer, const ReqFilter& filter) override {
       if (buffer.size() == 0) {
         return buffer.end();
       }
@@ -47,9 +51,12 @@ class FRFCFS : public IScheduler, public Implementation {
         req.command = m_dram->get_preq_command(req.final_command, req.addr_vec);
       }
 
-      auto candidate = buffer.begin();
-      for (auto next = std::next(buffer.begin(), 1); next != buffer.end(); next++) {
-        candidate = compare(candidate, next);
+      auto candidate = buffer.end();
+      for (auto next = buffer.begin(); next != buffer.end(); next++) {
+        if (filter && !filter(*next)) {
+          continue;
+        }
+        candidate = (candidate == buffer.end()) ? next : compare(candidate, next);
       }
       return candidate;
     }
@@ -93,6 +100,10 @@ class FRFCFS_PriorHit : public IScheduler, public Implementation {
     }
 
     ReqBuffer::iterator get_best_request(ReqBuffer& buffer) override {
+      return get_best_request(buffer, nullptr);
+    }
+
+    ReqBuffer::iterator get_best_request(ReqBuffer& buffer, const ReqFilter& filter) override {
       if (buffer.size() == 0) {
         return buffer.end();
       }
@@ -104,6 +115,9 @@ class FRFCFS_PriorHit : public IScheduler, public Implementation {
       // Pass 1: prefer the OLDEST request that is a ready ROW HIT.
       auto best_hit = buffer.end();
       for (auto it = buffer.begin(); it != buffer.end(); it++) {
+        if (filter && !filter(*it)) {
+          continue;
+        }
         bool ready_hit = m_dram->check_ready(it->command, it->addr_vec)
                       && m_dram->check_rowbuffer_hit(it->final_command, it->addr_vec);
         if (ready_hit && (best_hit == buffer.end() || it->arrive < best_hit->arrive)) {
@@ -116,8 +130,15 @@ class FRFCFS_PriorHit : public IScheduler, public Implementation {
 
       // Pass 2: no schedulable row hit — fall back to plain FRFCFS (ready-first,
       // then FCFS) so a ready miss/conflict is still issued instead of stalling.
-      auto candidate = buffer.begin();
-      for (auto next = std::next(buffer.begin(), 1); next != buffer.end(); next++) {
+      auto candidate = buffer.end();
+      for (auto next = buffer.begin(); next != buffer.end(); next++) {
+        if (filter && !filter(*next)) {
+          continue;
+        }
+        if (candidate == buffer.end()) {
+          candidate = next;
+          continue;
+        }
         bool r_cand = m_dram->check_ready(candidate->command, candidate->addr_vec);
         bool r_next = m_dram->check_ready(next->command, next->addr_vec);
         if (r_cand ^ r_next) {
