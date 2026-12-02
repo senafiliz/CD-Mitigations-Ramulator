@@ -51,7 +51,7 @@ public:
     // nRCD/nRAS/nRP/nWR can be overridden in YAML with circuit-calibrated values.
     {"DDR5_3200AN", {3200,  8,  24,  20,  24,  52,  76,  48,  12,  22,  2,
                          8,   8, 34,   8,  16,  46,   8,  -1,  -1,
-                        -1,  -1,  -1,  -1,  30,
+                        -1,  -1,  -1,  -1,  -1,
                         -1,  -1,  -1,  -1,  -1,  -1,  2,  625}},
   };
 
@@ -547,11 +547,11 @@ private:
       {.level="rank", .preceding={"PREA"}, .following={"REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nRP")},
       {.level="rank", .preceding={"RDA"}, .following={"REFab","RFMab","DRFMab"}, .latency=V("nRP")+V("nRTP")},
       {.level="rank", .preceding={"WRA"}, .following={"REFab","RFMab","DRFMab"}, .latency=V("nCWL")+V("nBL")+V("nWR")+V("nRP")},
-      {.level="rank", .preceding={"REFab"}, .following={"ACT","VRR","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFC1")},
-      {.level="rank", .preceding={"RFMab"}, .following={"ACT","VRR","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFM1")},
-      {.level="rank", .preceding={"DRFMab"}, .following={"ACT","VRR","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nDRFMab")},
-      {.level="rank", .preceding={"REFsb"}, .following={"PREA","REFab","RFMab","DRFMab"}, .latency=V("nRFCsb")},
-      {.level="rank", .preceding={"RFMsb"}, .following={"PREA","REFab","RFMab","DRFMab"}, .latency=V("nRFMsb")},
+      {.level="rank", .preceding={"REFab"}, .following={"ACT","VRR","PRE","PREsb","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFC1")},
+      {.level="rank", .preceding={"RFMab"}, .following={"ACT","VRR","PRE","PREsb","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFM1")},
+      {.level="rank", .preceding={"DRFMab"}, .following={"ACT","VRR","PRE","PREsb","PREA","REFab","RFMab","DRFMab","REFsb","RFMsb","DRFMsb"}, .latency=V("nDRFMab")},
+      {.level="rank", .preceding={"REFsb"}, .following={"PREA","REFab","RFMab","DRFMab","REFsb","RFMsb"}, .latency=V("nRFCsb")},
+      {.level="rank", .preceding={"RFMsb"}, .following={"PREA","REFab","RFMab","DRFMab","REFsb","RFMsb"}, .latency=V("nRFMsb")},
       {.level="rank", .preceding={"DRFMsb"}, .following={"PREA","REFab","RFMab","DRFMab"}, .latency=V("nDRFMsb")},
 
       {.level="rank", .preceding={"VRR"}, .following={"PREA"}, .latency=V("nVRR")},
@@ -573,8 +573,10 @@ private:
       {.level="bank", .preceding={"RDA"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRTP")+V("nRP")},
       {.level="bank", .preceding={"WRA"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nCWL")+V("nBL")+V("nWR")+V("nRP")},
       {.level="bank", .preceding={"WR"}, .following={"RDA"}, .latency=V("nCWL")+V("nBL")+V("nWR")-V("nRTP")},
-      {.level="bank", .preceding={"REFsb"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFCsb")},
-      {.level="bank", .preceding={"RFMsb"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFMsb")},
+      {.level="bank", .preceding={"REFsb"}, .following={"ACT","VRR","PRE","PREsb","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFCsb")},
+      {.level="bank", .preceding={"RFMsb"}, .following={"ACT","VRR","PRE","PREsb","REFsb","RFMsb","DRFMsb"}, .latency=V("nRFMsb")},
+      {.level="bank", .preceding={"REFsb","RFMsb"}, .following={"ACT"}, .latency=V("nREFSBRD"), .is_sibling=true},
+      {.level="bank", .preceding={"ACT"}, .following={"REFsb","RFMsb"}, .latency=V("nRRDL"), .is_sibling=true},
       {.level="bank", .preceding={"DRFMsb"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nDRFMsb")},
 
       {.level="bank", .preceding={"VRR"}, .following={"ACT","VRR","REFsb","RFMsb","DRFMsb"}, .latency=V("nVRR")},
