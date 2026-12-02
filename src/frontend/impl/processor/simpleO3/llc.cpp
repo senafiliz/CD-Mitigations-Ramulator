@@ -289,7 +289,7 @@ bool SimpleO3LLC::clflush(Addr_t addr) {
 
 SimpleO3LLC::CacheSet_t::iterator SimpleO3LLC::check_set_hit(CacheSet_t& set, Addr_t addr) {
   auto line_it = std::find_if(set.begin(), set.end(), [addr, this](Line l){return (l.tag == get_tag(addr));});
-  if (!line_it->ready) {
+  if (line_it == set.end() || !line_it->ready) {
     return set.end();
   } else {
     return line_it;
@@ -320,7 +320,7 @@ void SimpleO3LLC::serialize(std::string serialization_filename) {
 
 void SimpleO3LLC::deserialize(std::string serialization_filename) {
   std::ifstream serialization_file;
-  serialization_file.open(serialization_filename, std::ios::out);
+  serialization_file.open(serialization_filename, std::ios::in);
 
   std::string file_line;
   std::getline(serialization_file, file_line); // Skip the first line, which is the header
