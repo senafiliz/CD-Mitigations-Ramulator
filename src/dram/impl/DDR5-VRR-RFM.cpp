@@ -512,7 +512,7 @@ private:
     }
 
 
-    m_read_latency = m_timing_vals("nCL") + m_timing_vals("nBL");
+    m_read_latency = m_timing_vals("nCL") + m_timing_vals("nBL") + 1;
 
     build_timing_constraints();
   }
@@ -532,8 +532,10 @@ private:
       {.level="rank", .preceding={"WR","WRA"}, .following={"WR","WRA"}, .latency=V("nCCDS_WR")},
       {.level="rank", .preceding={"RD","RDA"}, .following={"WR","WRA"}, .latency=V("nCL")+V("nBL")+2-V("nCWL")+2},
       {.level="rank", .preceding={"WR","WRA"}, .following={"RD","RDA"}, .latency=V("nCCDS_WTR")},
-      {.level="rank", .preceding={"RD","RDA"}, .following={"RD","RDA","WR","WRA"}, .latency=V("nBL")+V("nCS"), .is_sibling=true},
-      {.level="rank", .preceding={"WR","WRA"}, .following={"RD","RDA"}, .latency=V("nCL")+V("nBL")+V("nCS")-V("nCWL"), .is_sibling=true},
+      {.level="rank", .preceding={"RD","RDA"}, .following={"RD","RDA"}, .latency=V("nBL")+V("nCS"), .is_sibling=true},
+      {.level="rank", .preceding={"RD","RDA"}, .following={"WR","WRA"}, .latency=V("nCL")+V("nBL")+2-V("nCWL")+2+V("nCS"), .is_sibling=true},
+      {.level="rank", .preceding={"WR","WRA"}, .following={"RD","RDA"}, .latency=V("nCWL")+V("nBL")+V("nCS")-V("nCL"), .is_sibling=true},
+      {.level="rank", .preceding={"WR","WRA"}, .following={"WR","WRA"}, .latency=V("nBL")+V("nCS"), .is_sibling=true},
       {.level="rank", .preceding={"RD"}, .following={"PREA"}, .latency=V("nRTP")},
       {.level="rank", .preceding={"WR"}, .following={"PREA"}, .latency=V("nCWL")+V("nBL")+V("nWR")},
       // RAS <-> RAS
@@ -541,6 +543,8 @@ private:
       {.level="rank", .preceding={"ACT","REFsb","RFMsb"}, .following={"ACT","REFsb","RFMsb"}, .latency=V("nFAW"), .window=4, .history_group=0},
       {.level="rank", .preceding={"ACT"}, .following={"PREA"}, .latency=V("nRAS")},
       {.level="rank", .preceding={"PREA"}, .following={"ACT","VRR"}, .latency=V("nRP")},
+      {.level="rank", .preceding={"PRE","PREA"}, .following={"PRE","PREA","PREsb"}, .latency=V("nPPD")},
+      {.level="rank", .preceding={"PREsb"}, .following={"PRE","PREA","PREsb"}, .latency=V("nPPD")},
       // RAS <-> REF
       {.level="rank", .preceding={"ACT"}, .following={"REFab","RFMab","DRFMab"}, .latency=V("nRC")},
       {.level="rank", .preceding={"PRE","PREsb"}, .following={"REFab","RFMab","DRFMab"}, .latency=V("nRP")},
