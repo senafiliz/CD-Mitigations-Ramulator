@@ -53,9 +53,10 @@ struct TimingConsEntry {
   int window = 1;
   /// Whether this timing constraint is affecting siblings in the same level.
   bool sibling = false;
+  int history_group = -1;
 
-  TimingConsEntry(int cmd, int val, int window = 1, bool sibling = false):
-  cmd(cmd), val(val), window(window), sibling(sibling) {
+  TimingConsEntry(int cmd, int val, int window = 1, bool sibling = false, int history_group = -1):
+  cmd(cmd), val(val), window(window), sibling(sibling), history_group(history_group) {
     if (this->window < 0) {
       spdlog::warn("[DRAM Spec] Timing constraint value smaller than 0!");
       this->window = 0;
@@ -80,6 +81,7 @@ struct TimingConsInitializer {
   int latency = -1;
   int window = 1;
   bool is_sibling = false;
+  int history_group = -1;
 };
 
 template<class T>
@@ -91,7 +93,7 @@ void populate_timingcons(T* spec, std::vector<TimingConsInitializer> initializer
       int p_cmd = T::m_commands(p_cmd_str);
       for (auto f_cmd_str : ts.following) {
         int f_cmd = T::m_commands(f_cmd_str);
-        spec->m_timing_cons[level][p_cmd].push_back({f_cmd, ts.latency, ts.window, ts.is_sibling});
+        spec->m_timing_cons[level][p_cmd].push_back({f_cmd, ts.latency, ts.window, ts.is_sibling, ts.history_group});
       }
     }
   }

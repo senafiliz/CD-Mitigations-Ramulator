@@ -2,6 +2,7 @@
 #define RAMULATOR_CONTROLLER_SCHEDULER_H
 
 #include <vector>
+#include <functional>
 
 #include <spdlog/spdlog.h>
 #include <yaml-cpp/yaml.h>
@@ -15,7 +16,11 @@ class IScheduler {
   public:
     virtual ReqBuffer::iterator compare(ReqBuffer::iterator req1, ReqBuffer::iterator req2) = 0;
 
+    using ReqFilter = std::function<bool(const Request&)>;
+
     virtual ReqBuffer::iterator get_best_request(ReqBuffer& buffer) = 0;
+
+    virtual ReqBuffer::iterator get_best_request(ReqBuffer& buffer, const ReqFilter& filter) = 0;
 };
 
 }       // namespace Ramulator

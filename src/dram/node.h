@@ -46,6 +46,7 @@ struct DRAMNodeBase {
 
     std::vector<Clk_t> m_cmd_ready_clk;             // The next cycle that each command can be issued again at this level
     std::vector<std::deque<Clk_t>> m_cmd_history;   // Issue-history of each command at this level
+    std::vector<std::deque<Clk_t>> m_shared_window_history;
 
     using RowId_t = int;
     using RowState_t = int;
@@ -65,6 +66,17 @@ struct DRAMNodeBase {
           m_cmd_history[cmd].resize(window, -1);
         } else {
           m_cmd_history[cmd].clear();
+        }
+      }
+      for (int cmd = 0; cmd < num_cmds; cmd++) {
+        for (const auto& t : spec->m_timing_cons[level][cmd]) {
+          if (t.history_group < 0) continue;
+          if ((int)m_shared_window_history.size() <= t.history_group) {
+            m_shared_window_history.resize(t.history_group + 1);
+          }
+          if ((int)m_shared_window_history[t.history_group].size() < t.window) {
+            m_shared_window_history[t.history_group].resize(t.window, -1);
+          }
         }
       }
 
@@ -156,16 +168,27 @@ struct DRAMNodeBase {
       // Update history
       if (m_cmd_history[command].size()) {
         m_cmd_history[command].pop_back();
-        m_cmd_history[command].push_front(clk); 
+        m_cmd_history[command].push_front(clk);
+      }
+
+      if (m_shared_window_history.size()) {
+        std::vector<bool> group_updated(m_shared_window_history.size(), false);
+        for (const auto& t : m_spec->m_timing_cons[m_level][command]) {
+          if (t.history_group < 0 || group_updated[t.history_group]) continue;
+          m_shared_window_history[t.history_group].pop_back();
+          m_shared_window_history[t.history_group].push_front(clk);
+          group_updated[t.history_group] = true;
+        }
       }
 
       for (const auto& t : m_spec->m_timing_cons[m_level][command]) {
         if (t.sibling) {
-          continue; 
+          continue;
         }
 
         // Get the oldest history
-        Clk_t past = m_cmd_history[command][t.window-1];
+        Clk_t past = t.history_group >= 0 ? m_shared_window_history[t.history_group][t.window-1]
+                                          : m_cmd_history[command][t.window-1];
         if (past < 0) {
           // not enough history
           continue; 

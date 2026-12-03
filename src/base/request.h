@@ -66,7 +66,7 @@ struct ReqBuffer {
   size_t size() const { return buffer.size(); }
 
   bool enqueue(const Request& request) {
-    if (buffer.size() <= max_size) {
+    if (buffer.size() < max_size) {
       buffer.push_back(request);
       return true;
     } else {
