@@ -264,7 +264,7 @@ CONTROLLER_COMMON = """    Scheduler:
     RefreshManager:
       impl: AllBank
     RowPolicy:
-      impl: CloseRowPolicy
+      impl: ClosedCAP
       cap: 4
 """
 
@@ -347,7 +347,7 @@ def generate_config(trace_list, config_type, max_act=16384, rh_thresh=1024, tmro
     if config_type in TMRO_CONFIGS:
         yaml += f"    max_open_ns: {tmro_ns}\n"
     if config_type in OPEN_ROW_CONFIGS:
-        yaml += CONTROLLER_COMMON.replace("impl: CloseRowPolicy\n      cap: 4\n", "impl: OpenRowPolicy\n")
+        yaml += CONTROLLER_COMMON.replace("impl: ClosedCAP\n      cap: 4\n", "impl: OpenRowPolicy\n")
     else:
         yaml += CONTROLLER_COMMON
 

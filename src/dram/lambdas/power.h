@@ -59,6 +59,18 @@ namespace Bank {
   }
 
   template <class T>
+  void RDA(typename T::Node* node, int cmd, const AddrVec_t& addr_vec, Clk_t clk) {
+    Bank::RD<T>(node, cmd, addr_vec, clk);
+    Bank::PRE<T>(node, cmd, addr_vec, clk);
+  }
+
+  template <class T>
+  void WRA(typename T::Node* node, int cmd, const AddrVec_t& addr_vec, Clk_t clk) {
+    Bank::WR<T>(node, cmd, addr_vec, clk);
+    Bank::PRE<T>(node, cmd, addr_vec, clk);
+  }
+
+  template <class T>
   void VRR(typename T::Node* node, int cmd, const AddrVec_t& addr_vec, Clk_t clk) {
     Bank::debug<T>(node, "Incrementing VRR counter.", clk);
     node->m_spec->m_power_stats[Bank::get_flat_rank_id<T>(node)].cmd_counters[T::m_cmds_counted("VRR")]++;
