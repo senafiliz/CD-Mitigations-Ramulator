@@ -47,6 +47,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
 
         // ── Statistics ──
         size_t s_num_read_reqs = 0, s_num_write_reqs = 0, s_num_other_reqs=0;
+        size_t s_num_write_reqs_coalesced = 0;
         size_t s_read_latency = 0;   float s_avg_read_latency = 0;
         size_t s_prac_recoveries = 0;
         size_t s_total_rfm_cycles = 0;
@@ -168,6 +169,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
             // ── Request + latency stats ──
             register_stat(s_num_read_reqs).name("rd_ctrl_num_read_reqs_{}", m_channel_id);
             register_stat(s_num_write_reqs).name("rd_ctrl_num_write_reqs_{}", m_channel_id);
+            register_stat(s_num_write_reqs_coalesced).name("rd_ctrl_num_write_reqs_coalesced_{}", m_channel_id);
             register_stat(s_num_other_reqs).name("rd_ctrl_num_other_reqs_{}", m_channel_id);
             register_stat(s_dram_read_count).name("rd_ctrl_dram_read_count_{}", m_channel_id);
             register_stat(s_read_latency).name("rd_ctrl_read_latency_{}", m_channel_id);
@@ -191,20 +193,6 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
         bool send(Request& req) override{
             req.final_command = m_dram->m_request_translations(req.type_id);
 
-            switch(req.type_id){
-                case Request::Type::Read:{
-                    s_num_read_reqs++;
-                    break;
-                }
-                case Request::Type::Write:{
-                    s_num_write_reqs++;
-                    break;
-                }
-                default:{
-                    s_num_other_reqs++;
-                }
-            }
-
             // Read that hits a pending write in the write buffer → serve from buffer, bypass DRAM
             if (req.type_id == Request::Type::Read) {
                 auto same_addr = [&req](const Request& w) { return w.addr == req.addr; };
@@ -213,6 +201,17 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                     req.depart  = m_clk + 1;
                     req.from_write_buffer = true;
                     pending.push_back(req);
+                    s_num_read_reqs++;
+                    return true;
+                }
+            }
+
+            if (req.type_id == Request::Type::Write) {
+                auto same_addr = [&req](const Request& w) { return w.addr == req.addr; };
+                if (std::find_if(m_write_buffer.begin(), m_write_buffer.end(), same_addr) != m_write_buffer.end()) {
+                    if (req.callback) req.callback(req);
+                    s_num_write_reqs++;
+                    s_num_write_reqs_coalesced++;
                     return true;
                 }
             }
@@ -224,6 +223,8 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
             else throw std::runtime_error("ReadDisturbDRAMController: invalid request type");
 
             if (!ok) { req.arrive = -1; return false; }
+            if (req.type_id == Request::Type::Read) s_num_read_reqs++;
+            else                                    s_num_write_reqs++;
             return true;
 
         }
@@ -261,6 +262,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                 // Reset stats that accumulated during warmup (so measured stats are clean)
                 s_num_read_reqs = 0;
                 s_num_write_reqs = 0;
+                s_num_write_reqs_coalesced = 0;
                 s_num_other_reqs = 0;
                 s_read_latency = 0;
                 s_dram_read_count = 0;
