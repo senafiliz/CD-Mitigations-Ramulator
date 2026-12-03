@@ -16,6 +16,8 @@ class IRowPolicy {
 
   public:
     virtual void update(bool request_found, ReqBuffer::iterator& req_it) = 0;
+    virtual void pre_schedule() {}
+    virtual void try_upgrade_command(Request& req) {}
 };
 
 }        // namespace Ramulator

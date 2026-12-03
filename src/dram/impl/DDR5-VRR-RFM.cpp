@@ -539,8 +539,8 @@ private:
       {.level="rank", .preceding={"RD","RDA"}, .following={"WR","WRA"}, .latency=V("nCL")+V("nBL")+2-V("nCWL")+2+V("nCS"), .is_sibling=true},
       {.level="rank", .preceding={"WR","WRA"}, .following={"RD","RDA"}, .latency=V("nCWL")+V("nBL")+V("nCS")-V("nCL"), .is_sibling=true},
       {.level="rank", .preceding={"WR","WRA"}, .following={"WR","WRA"}, .latency=V("nBL")+V("nCS"), .is_sibling=true},
-      {.level="rank", .preceding={"RD"}, .following={"PREA"}, .latency=V("nRTP")},
-      {.level="rank", .preceding={"WR"}, .following={"PREA"}, .latency=V("nCWL")+V("nBL")+V("nWR")},
+      {.level="rank", .preceding={"RD","RDA"}, .following={"PREA"}, .latency=V("nRTP")},
+      {.level="rank", .preceding={"WR","WRA"}, .following={"PREA"}, .latency=V("nCWL")+V("nBL")+V("nWR")},
       // RAS <-> RAS
       {.level="rank", .preceding={"ACT"}, .following={"ACT"}, .latency=V("nRRDS")},
       {.level="rank", .preceding={"ACT","REFsb","RFMsb"}, .following={"ACT","REFsb","RFMsb"}, .latency=V("nFAW"), .window=4, .history_group=0},
@@ -678,6 +678,8 @@ private:
     m_powers[m_levels["bank"]][m_commands["PRE"]]      = Lambdas::Power::Bank::PRE<DDR5_VRR_RFM>;
     m_powers[m_levels["bank"]][m_commands["RD"]]       = Lambdas::Power::Bank::RD<DDR5_VRR_RFM>;
     m_powers[m_levels["bank"]][m_commands["WR"]]       = Lambdas::Power::Bank::WR<DDR5_VRR_RFM>;
+    m_powers[m_levels["bank"]][m_commands["RDA"]]      = Lambdas::Power::Bank::RDA<DDR5_VRR_RFM>;
+    m_powers[m_levels["bank"]][m_commands["WRA"]]      = Lambdas::Power::Bank::WRA<DDR5_VRR_RFM>;
     m_powers[m_levels["bank"]][m_commands["VRR"]]      = Lambdas::Power::Bank::VRR<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["VRR"]]       = Lambdas::Power::Rank::VRR<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["VRR_end"]]   = Lambdas::Power::Rank::VRR_end<DDR5_VRR_RFM>;
@@ -689,6 +691,8 @@ private:
     m_powers[m_levels["rank"]][m_commands["RFMsb_end"]] = Lambdas::Power::Rank::RFMsb_end<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["ACT"]]       = Lambdas::Power::Rank::ACT<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["PRE"]]       = Lambdas::Power::Rank::PRE<DDR5_VRR_RFM>;
+    m_powers[m_levels["rank"]][m_commands["RDA"]]       = Lambdas::Power::Rank::PRE<DDR5_VRR_RFM>;
+    m_powers[m_levels["rank"]][m_commands["WRA"]]       = Lambdas::Power::Rank::PRE<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["PREA"]]      = Lambdas::Power::Rank::PREA<DDR5_VRR_RFM>;
     m_powers[m_levels["rank"]][m_commands["PREsb"]]     = Lambdas::Power::Rank::PREsb<DDR5_VRR_RFM>;
 

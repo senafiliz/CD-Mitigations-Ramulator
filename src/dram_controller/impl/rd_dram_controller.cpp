@@ -253,6 +253,8 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
 
             m_refresh->tick();
 
+            m_rowpolicy->pre_schedule();
+
             bool warmup_active = m_frontend && !m_frontend->is_warmup_done();
 
             // Warmup -> measurement transition: reset stats accumulated during warmup
@@ -315,6 +317,15 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
             ReqBuffer::iterator req_it;
             ReqBuffer* buffer = nullptr;
             bool request_found = schedule_request(req_it, buffer);
+            if (request_found) {
+                int cmd = req_it->command;
+                int final_cmd = req_it->final_command;
+                m_rowpolicy->try_upgrade_command(*req_it);
+                if (req_it->command != cmd && closes_other_active(*req_it, buffer == &m_active_buffer)) {
+                    req_it->command = cmd;
+                    req_it->final_command = final_cmd;
+                }
+            }
             //  Row policy + plugins
             m_rowpolicy->update(request_found, req_it);
             for (auto* p : m_plugins) p->update(request_found, req_it);
@@ -510,6 +521,17 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
                     }
                 }
                 if (match) return true;
+            }
+            return false;
+        }
+
+        bool closes_other_active(const Request& req, bool req_is_active) {
+            for (auto it = m_active_buffer.begin(); it != m_active_buffer.end(); ++it) {
+                if (req_is_active && &(*it) == &req) continue;
+                if (it->addr_vec[m_level_rank] == req.addr_vec[m_level_rank]
+                        && it->addr_vec[m_level_bg] == req.addr_vec[m_level_bg]
+                        && it->addr_vec[m_level_bank] == req.addr_vec[m_level_bank])
+                    return true;
             }
             return false;
         }
