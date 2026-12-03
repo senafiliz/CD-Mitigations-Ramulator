@@ -55,6 +55,7 @@ class IDRAM : public Clocked<IDRAM> {
     SpecLUT<int> m_timing_vals{m_timings};  // The LUT of the values for each timing constraints
 
     TimingCons m_timing_cons;           // The actual timing constraints used by Ramulator's DRAM model
+    std::vector<int> m_command_cycles;
 
     Clk_t m_read_latency = -1;          // Number of cycles needed between issuing RD command and receiving data.
 
