@@ -173,10 +173,11 @@ struct DRAMNodeBase {
 
       if (m_shared_window_history.size()) {
         std::vector<bool> group_updated(m_shared_window_history.size(), false);
+        int cycles = m_spec->m_command_cycles.empty() ? 1 : m_spec->m_command_cycles[command];
         for (const auto& t : m_spec->m_timing_cons[m_level][command]) {
           if (t.history_group < 0 || group_updated[t.history_group]) continue;
           m_shared_window_history[t.history_group].pop_back();
-          m_shared_window_history[t.history_group].push_front(clk);
+          m_shared_window_history[t.history_group].push_front(clk + cycles - 1);
           group_updated[t.history_group] = true;
         }
       }

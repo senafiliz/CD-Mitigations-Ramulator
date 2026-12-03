@@ -519,6 +519,10 @@ private:
   void build_timing_constraints() {
     #define V(t) (m_timing_vals(t))
     auto all_cmds = std::vector<std::string_view>(m_commands.begin(), m_commands.end());
+    m_command_cycles.assign(all_cmds.size(), 1);
+    for (size_t i = 0; i < all_cmds.size(); i++)
+      if (all_cmds[i] == "ACT" || all_cmds[i] == "RD" || all_cmds[i] == "RDA" || all_cmds[i] == "WR" || all_cmds[i] == "WRA")
+        m_command_cycles[i] = 2;
     populate_timingcons(this, {
       // Channel: two-cycle commands
       {.level="channel", .preceding={"ACT","RD","RDA","WR","WRA"}, .following=all_cmds, .latency=2},
