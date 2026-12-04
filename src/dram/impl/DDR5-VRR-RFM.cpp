@@ -525,7 +525,7 @@ private:
         m_command_cycles[i] = 2;
     populate_timingcons(this, {
       // Channel: two-cycle commands
-      {.level="channel", .preceding={"ACT","RD","RDA","WR","WRA"}, .following=all_cmds, .latency=2},
+      {.level="channel", .preceding={"ACT","RD","RDA","WR","WRA"}, .following=all_cmds, .latency=2, .is_bus=true},
       // Data bus occupancy
       {.level="channel", .preceding={"RD","RDA"}, .following={"RD","RDA"}, .latency=V("nBL")},
       {.level="channel", .preceding={"WR","WRA"}, .following={"WR","WRA"}, .latency=V("nBL")},
