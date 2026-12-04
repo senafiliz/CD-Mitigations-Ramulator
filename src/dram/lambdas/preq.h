@@ -51,7 +51,7 @@ int RequireAllBanksClosed(typename T::Node* node, int cmd, const AddrVec_t& addr
       if (bank->m_state == T::m_states["Closed"]) {
         continue;
       } else if(bank->m_state == T::m_states["Refreshing"]) {
-        return cmd; 
+        continue;
       } else {
         return T::m_commands["PREA"];
       }
@@ -62,7 +62,7 @@ int RequireAllBanksClosed(typename T::Node* node, int cmd, const AddrVec_t& addr
         if (bank->m_state == T::m_states["Closed"]) {
           continue;
         } else if(bank->m_state == T::m_states["Refreshing"]) {
-          return cmd; 
+          continue;
         } else {
           return T::m_commands["PREA"];
         }

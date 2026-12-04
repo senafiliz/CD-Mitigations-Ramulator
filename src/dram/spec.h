@@ -82,6 +82,7 @@ struct TimingConsInitializer {
   int window = 1;
   bool is_sibling = false;
   int history_group = -1;
+  bool is_bus = false;
 };
 
 template<class T>
@@ -93,7 +94,13 @@ void populate_timingcons(T* spec, std::vector<TimingConsInitializer> initializer
       int p_cmd = T::m_commands(p_cmd_str);
       for (auto f_cmd_str : ts.following) {
         int f_cmd = T::m_commands(f_cmd_str);
-        spec->m_timing_cons[level][p_cmd].push_back({f_cmd, ts.latency, ts.window, ts.is_sibling, ts.history_group});
+        int latency = ts.latency;
+        if (!ts.is_bus && !spec->m_command_cycles.empty()) {
+          int p_off = spec->m_command_cycles[p_cmd] - 1;
+          int f_off = spec->m_command_cycles[f_cmd] - 1;
+          latency = (ts.history_group >= 0) ? ts.latency - f_off : ts.latency + p_off - f_off;
+        }
+        spec->m_timing_cons[level][p_cmd].push_back({f_cmd, latency, ts.window, ts.is_sibling, ts.history_group});
       }
     }
   }
