@@ -181,4 +181,89 @@ class FRFCFS_PriorHit : public IScheduler, public Implementation {
     }
 };
 
+class FRFCFS_RowHit : public IScheduler, public Implementation {
+  RAMULATOR_REGISTER_IMPLEMENTATION(IScheduler, FRFCFS_RowHit, "FRFCFS_RowHit", "Ramulator 2.1 FRFCFS-RowHit: FRFCFS that does not let a row-closing PRE preempt an older pending row hit.")
+  private:
+    IDRAM* m_dram;
+    int m_bankgroup_level = -1;
+    int m_bank_level = -1;
+    size_t s_num_rowhit_protections = 0;
+
+  public:
+    void init() override { };
+
+    void setup(IFrontEnd* frontend, IMemorySystem* memory_system) override {
+      m_dram = cast_parent<IDRAMController>()->m_dram;
+      m_bankgroup_level = m_dram->m_levels("bankgroup");
+      m_bank_level = m_dram->m_levels("bank");
+      register_stat(s_num_rowhit_protections).name("num_rowhit_protections");
+    };
+
+    ReqBuffer::iterator compare(ReqBuffer::iterator req1, ReqBuffer::iterator req2) override {
+      bool ready1 = m_dram->check_ready(req1->command, req1->addr_vec);
+      bool ready2 = m_dram->check_ready(req2->command, req2->addr_vec);
+      if (ready1 ^ ready2) {
+        return ready1 ? req1 : req2;
+      }
+      return (req1->arrive <= req2->arrive) ? req1 : req2;
+    }
+
+    ReqBuffer::iterator get_best_request(ReqBuffer& buffer) override {
+      return get_best_request(buffer, nullptr);
+    }
+
+    ReqBuffer::iterator get_best_request(ReqBuffer& buffer, const ReqFilter& filter) override {
+      if (buffer.size() == 0) {
+        return buffer.end();
+      }
+
+      std::map<AddrVec_t, Clk_t> oldest_hit;
+      for (auto it = buffer.begin(); it != buffer.end(); it++) {
+        it->command = m_dram->get_preq_command(it->final_command, it->addr_vec);
+        if (m_dram->check_rowbuffer_hit(it->final_command, it->addr_vec)) {
+          AddrVec_t bank(it->addr_vec.begin(), it->addr_vec.begin() + m_bank_level + 1);
+          auto h = oldest_hit.find(bank);
+          if (h == oldest_hit.end() || it->arrive < h->second) {
+            oldest_hit[bank] = it->arrive;
+          }
+        }
+      }
+      auto would_preempt_rowhit = [&](const Request& req) {
+        if (!m_dram->m_command_meta(req.command).is_closing) return false;
+        if (req.command == req.final_command) return false;
+        if (req.addr_vec[m_bankgroup_level] < 0 || req.addr_vec[m_bank_level] < 0) return false;
+        AddrVec_t bank(req.addr_vec.begin(), req.addr_vec.begin() + m_bank_level + 1);
+        auto h = oldest_hit.find(bank);
+        return h != oldest_hit.end() && h->second <= req.arrive;
+      };
+
+      auto candidate = buffer.end();
+      bool cand_ready = false;
+      for (auto it = buffer.begin(); it != buffer.end(); it++) {
+        if (filter && !filter(*it)) {
+          continue;
+        }
+        if (would_preempt_rowhit(*it)) {
+          s_num_rowhit_protections++;
+          continue;
+        }
+        if (candidate == buffer.end()) {
+          candidate = it;
+          cand_ready = m_dram->check_ready(it->command, it->addr_vec);
+          continue;
+        }
+        bool it_ready = m_dram->check_ready(it->command, it->addr_vec);
+        if (cand_ready != it_ready) {
+          if (it_ready) {
+            candidate = it;
+            cand_ready = true;
+          }
+        } else if (it->arrive < candidate->arrive) {
+          candidate = it;
+        }
+      }
+      return candidate;
+    }
+};
+
 }       // namespace Ramulator
