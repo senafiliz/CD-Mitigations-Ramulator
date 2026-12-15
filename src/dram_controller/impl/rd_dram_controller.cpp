@@ -193,7 +193,7 @@ class ReadDisturbDRAMController final : public IDRAMController, public Implement
         bool send(Request& req) override{
             req.final_command = m_dram->m_request_translations(req.type_id);
 
-            // Read that hits a pending write in the write buffer → serve from buffer, bypass DRAM
+            // Read that hits a pending write in the write buffer -> serve from buffer, bypass DRAM
             if (req.type_id == Request::Type::Read) {
                 auto same_addr = [&req](const Request& w) { return w.addr == req.addr; };
                 if (std::find_if(m_write_buffer.begin(), m_write_buffer.end(), same_addr) != m_write_buffer.end()) {

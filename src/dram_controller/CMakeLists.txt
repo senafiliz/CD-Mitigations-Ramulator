@@ -44,6 +44,7 @@ target_sources(
   impl/plugin/salt_c.cpp
   impl/plugin/column_keeper_indram.cpp
   impl/plugin/salt_c_coda_e.cpp
+  impl/plugin/cd_cbt.cpp
   impl/plugin/silver_bullet_cd.cpp
   impl/plugin/PerBankCounters.cpp
   impl/plugin/UnifiedDefense.cpp

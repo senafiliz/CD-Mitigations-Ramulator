@@ -137,6 +137,28 @@ def _ckd_indram_params(max_act):
     if npr < 2: return None
     return {"ckd_threshold": npr * CKD_INDRAM_BUNDLE, "ckd_bundle": CKD_INDRAM_BUNDLE}
 
+# CD-CBT: thresholds are derived inside the plugin from n_cd; this only checks feasibility
+# with the same formula (budget = N_CD - 2S - (alert ACTs + 2*bundle + bundle-1) > 0).
+CDCBT_BUNDLE = 7
+CDCBT_NUM_SA = 128
+# name -> (M, max_leaf_sa (0 = single root), m)
+CDCBT_VARIANTS = {}
+for _M in (8, 16, 24, 32, 64):
+    CDCBT_VARIANTS[f"cdcbt_M{_M}"] = (_M, 0, 1)            # adaptive tree, decision 16
+for _M in (8, 16, 24, 32, 64):
+    CDCBT_VARIANTS[f"cdcbt_m2_M{_M}"] = (_M, 0, 2)         # SALT-C form (m = 2), decision 3
+CDCBT_VARIANTS["cdcbt_persa"] = (CDCBT_NUM_SA, 1, 1)        # per-SA counters, no tree (reference)
+for _k in (2, 4, 8):
+    CDCBT_VARIANTS[f"cdcbt_gang{_k}"] = (CDCBT_NUM_SA // _k, _k, 1)   # static groups (Ganged SALT-C idea)
+
+def _cdcbt_params(max_act, variant):
+    M, max_leaf_sa, m = CDCBT_VARIANTS[variant]
+    alert_acts = int(180 // _baseline_trc_ns())
+    budget = max_act - 2 * SUBARRAY_SIZE - (alert_acts + 2 * CDCBT_BUNDLE + CDCBT_BUNDLE - 1)
+    if budget <= 0:
+        return None
+    return {"n_cd": max_act, "num_counters": M, "max_leaf_sa": max_leaf_sa, "m": m, "bundle": CDCBT_BUNDLE}
+
 YEAR_MS = 365 * 24 * 3600 * 1000
 TARGET_P_YEAR = 1e-3
 TREFW_MS = 32
@@ -205,6 +227,12 @@ WARMUP_INSTS = int(os.environ.get("WARMUP_INSTS", 50000000))
 # Update this if the DRAM organization (preset/rank/channel_width) changes.
 MAX_ADDR = 8 * 2 * 8 * 4 * (1 << 17) * (1 << 10)
 
+CD_ATTACK_TRACE = "atk_cd_span3.trace"
+CD_ATTACK_BANK = 0
+CD_ATTACK_SUBARRAY = 64
+CD_ATTACK_SPAN = 3
+CD_ATTACK_VICTIM_ROW_OFFSET = 512
+
 def _frontend_yaml(trace_list, num_insts, warmup_insts):
     traces_yaml = "\n".join(f"    - {TRACE_DIR}/{t}" for t in trace_list)
     # A core whose trace name contains "atk" is an attacker: excluded from the end-of-run
@@ -212,6 +240,12 @@ def _frontend_yaml(trace_list, num_insts, warmup_insts):
     attacker_cores = [i for i, t in enumerate(trace_list) if "atk" in t.lower()]
     attacker_yaml = f"  attacker_cores: {attacker_cores}\n" if attacker_cores else ""
     translation_attacker_yaml = f"    attacker_cores: {attacker_cores}\n" if attacker_cores else ""
+    if CD_ATTACK_TRACE in trace_list:
+        translation_attacker_yaml += (
+            f"    attacker_bank: {CD_ATTACK_BANK}\n"
+            f"    attacker_subarray: {CD_ATTACK_SUBARRAY}\n"
+            f"    attacker_span: {CD_ATTACK_SPAN}\n"
+            f"    attacker_victim_row_offset: {CD_ATTACK_VICTIM_ROW_OFFSET}\n")
     return f"""Frontend:
   impl: SimpleO3
   clock_ratio: 8
@@ -302,6 +336,19 @@ SALTC_TEMPLATE = """      - ControllerPlugin:
           neighbor_propagation: true
 """
 
+# Must come before the Chronus plugin: on an RFMab, CD-CBT updates its counters first,
+# then Chronus asks whether work is still pending.
+CDCBT_TEMPLATE = """      - ControllerPlugin:
+          impl: CDCBT
+          debug: false
+          n_cd: {n_cd}
+          num_counters: {num_counters}
+          max_leaf_sa: {max_leaf_sa}
+          m: {m}
+          bundle: {bundle}
+          subarray_size: 1024
+"""
+
 CHRONUS_PLUGIN = """      - ControllerPlugin:
           impl: Chronus
           debug: false
@@ -381,6 +428,13 @@ def generate_config(trace_list, config_type, max_act=16384, rh_thresh=1024, tmro
         if config_type == "ckn_indram":
             yaml += "          dual_counter: false\n"
         yaml += PRAC_PLUGIN.format(abo_threshold=CHRONUS_RH_OFF, recovery_refs=CKD_PRAC_RECOVERY_REFS)
+    elif config_type in CDCBT_VARIANTS:
+        cp = _cdcbt_params(max_act, config_type)
+        if cp is None:
+            return None
+        yaml += "    plugins:\n"
+        yaml += CDCBT_TEMPLATE.format(**cp)
+        yaml += CHRONUS_PLUGIN.format(abo_threshold=CHRONUS_RH_OFF)   # back-off only (decision 12)
     elif config_type == "chronus_impress":
         nbo = _chronus_nbo(rh_thresh, _baseline_trc_ns())
         if nbo is None:
@@ -406,13 +460,14 @@ def generate_config(trace_list, config_type, max_act=16384, rh_thresh=1024, tmro
     return yaml
 
 
-CD_CONFIGS = ["salt", "ck_single", "ck_dual", "ck_prob", "ckd_indram", "ckn_indram"]
+CD_CONFIGS = ["salt", "ck_single", "ck_dual", "ck_prob", "ckd_indram", "ckn_indram"] + list(CDCBT_VARIANTS)
 RH_CONFIGS = ["chronus_impress", "chronus_tmro", "para", "tmrocap"]
 CONFIGS = ["baseline", "baseline_open"] + CD_CONFIGS + RH_CONFIGS
 
 # ColumnDisturb threshold (max_act) sweep.
-THRESHOLDS = [128, 512, 2048, 8192, 32768, 131072, 524288]
-SKIPPED_THRESHOLDS = [256, 1024, 4096, 16384, 65536, 262144]
+# 16K, 64K, 256K re-enabled for the CD-CBT sweep (every power of 2 from 8K to 512K, C2).
+THRESHOLDS = [128, 512, 2048, 8192, 16384, 32768, 65536, 131072, 262144, 524288]
+SKIPPED_THRESHOLDS = [256, 1024, 4096]
 # RowHammer threshold sweeps.
 RH_THRESHOLDS = [128, 256, 512, 1024, 2048, 4096]
 PARA_RH_THRESHOLDS = [64] + RH_THRESHOLDS
@@ -435,6 +490,7 @@ TRACES_MEDIUM = [
 MIX_FILES = {
     "benign": ROOT / "mixes" / "benign.mix",
     "attack": ROOT / "mixes" / "attack.mix",
+    "cdattack": ROOT / "mixes" / "cdattack.mix",
 }
 
 def load_mixes(kinds, limit=None):
@@ -525,8 +581,8 @@ def main():
                     help=f"config types to generate (exact names); default: all of {CONFIGS}")
     ap.add_argument("--traces", nargs="+", default=None,
                     help="single-core trace names; default: TRACES_MEDIUM")
-    ap.add_argument("--mix", nargs="+", choices=["benign", "attack"], default=None,
-                    help="also generate 4-core mixes from mixes/{benign,attack}.mix")
+    ap.add_argument("--mix", nargs="+", choices=list(MIX_FILES), default=None,
+                    help="also generate 4-core mixes from mixes/{benign,attack,cdattack}.mix")
     ap.add_argument("--mix-limit", type=int, default=None, help="first N mixes of each mix file")
     ap.add_argument("--mix-names", nargs="+", default=None,
                     help="only mixes matching these tokens (e.g. Mix0 benign_Mix3 LLHH)")
